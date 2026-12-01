@@ -172,14 +172,16 @@ class AccesoContextoServiceTest {
     }
 
     @Test
-    void rolPersonalizadoNoHeredaAlcanceDocentePorTenerAsignaciones() {
+    void rolDelPersonalNoUsaElAlcanceDocenteSinoElDeSuPermiso() {
+        // Con un rol del personal activo, sus asignaciones de docente no importan:
+        // manda el permiso del rol (ve todo).
         esDocente();
         concede("Coordinacion", "NOTAS", "CREAR");
-        assertEquals(Alcance.NINGUNO, accesoContextoService.alcance(
+        assertEquals(Alcance.TODO, accesoContextoService.alcance(
                 "NOTAS", AccesoContextoService.Operacion.ESCRITURA, USUARIO, ROL_ACTIVO));
 
         when(asignacionRepository.findByDocenteIdDocenteAndAcceso(eq(11), any())).thenReturn(List.of());
-        assertEquals(Alcance.NINGUNO, accesoContextoService.alcance(
+        assertEquals(Alcance.TODO, accesoContextoService.alcance(
                 "NOTAS", AccesoContextoService.Operacion.ESCRITURA, USUARIO, ROL_ACTIVO));
     }
 
@@ -223,18 +225,18 @@ class AccesoContextoServiceTest {
     }
 
     @Test
-    void siLeQuitaronElRolDocenteYaNoVeSoloLoSuyo() {
+    void siLeQuitaronElRolDocenteVeSegunElPermisoDeSuOtroRol() {
         esDocente(AccesoConstants.ELIMINADO);
         concede("PORTERO", "ASIGNACIONES");
-        assertEquals(Alcance.NINGUNO, accesoContextoService.alcance("ASIGNACIONES", USUARIO, ROL_ACTIVO));
+        assertEquals(Alcance.TODO, accesoContextoService.alcance("ASIGNACIONES", USUARIO, ROL_ACTIVO));
     }
 
     @Test
-    void docenteInactivoNoObtieneAlcanceConUnRolPersonalizado() {
+    void docenteInactivoVeSegunElPermisoDeSuRolDelPersonal() {
         esDocente(AccesoConstants.INACTIVO);
         concede("PORTERO", "ASIGNACIONES");
 
-        assertEquals(Alcance.NINGUNO, accesoContextoService.alcance("ASIGNACIONES", USUARIO, ROL_ACTIVO));
+        assertEquals(Alcance.TODO, accesoContextoService.alcance("ASIGNACIONES", USUARIO, ROL_ACTIVO));
     }
 
     @Test
@@ -247,14 +249,17 @@ class AccesoContextoServiceTest {
     }
 
     @Test
-    void variosRolesSinVinculoNoOtorganAlcance() {
+    void elRolActivoDelPersonalSoloUsaSusPropiasAcciones() {
         esDocente(AccesoConstants.INACTIVO);
         concede("PORTERO", "NOTAS");
         when(concesionesService.accionesPorPermiso(USUARIO, ROL_ACTIVO)).thenReturn(Map.of("NOTAS", Set.of()));
         when(concesionesService.accionesPorPermiso(USUARIO, OTRO_ROL))
                 .thenReturn(Map.of("NOTAS", Set.of("CREAR")));
 
-        assertEquals(Alcance.NINGUNO, accesoContextoService.alcance("NOTAS", USUARIO, ROL_ACTIVO));
+        // Lee todo con su rol activo, pero no escribe con las acciones de otro rol.
+        assertEquals(Alcance.TODO, accesoContextoService.alcance("NOTAS", USUARIO, ROL_ACTIVO));
+        assertEquals(Alcance.NINGUNO, accesoContextoService.alcance(
+                "NOTAS", AccesoContextoService.Operacion.ESCRITURA, USUARIO, ROL_ACTIVO));
     }
 
     @Test
@@ -281,7 +286,7 @@ class AccesoContextoServiceTest {
         assertEquals(Alcance.APODERADO, accesoContextoService.alcance("NOTAS", USUARIO, ROL_ACTIVO));
 
         concede("Coordinacion", "NOTAS");
-        assertEquals(Alcance.NINGUNO, accesoContextoService.alcance("NOTAS", USUARIO, ROL_ACTIVO));
+        assertEquals(Alcance.TODO, accesoContextoService.alcance("NOTAS", USUARIO, ROL_ACTIVO));
     }
 
     @Test
@@ -299,9 +304,9 @@ class AccesoContextoServiceTest {
     }
 
     @Test
-    void escrituraSinVinculoNoConcedeAlcanceGlobal() {
+    void elPersonalConEscrituraEscribeEnTodo() {
         concede("SECRETARIA", "NOTAS", "CREAR");
-        assertEquals(Alcance.NINGUNO, accesoContextoService.alcance(
+        assertEquals(Alcance.TODO, accesoContextoService.alcance(
                 "NOTAS", AccesoContextoService.Operacion.ESCRITURA, USUARIO, ROL_ACTIVO));
     }
 
@@ -313,9 +318,24 @@ class AccesoContextoServiceTest {
     }
 
     @Test
-    void rolPersonalizadoSinVinculoNoVeTodo() {
-        concede("PORTERO", "ALUMNOS");
+    void rolDelPersonalConElPermisoVeTodosLosAlumnos() {
+        concede("Administrador", "ALUMNOS");
+        assertEquals(Alcance.TODO, accesoContextoService.alcance("ALUMNOS", USUARIO, ROL_ACTIVO));
+        // Solo lectura: no puede escribir.
+        assertEquals(Alcance.NINGUNO, accesoContextoService.alcance(
+                "ALUMNOS", AccesoContextoService.Operacion.ESCRITURA, USUARIO, ROL_ACTIVO));
+    }
+
+    @Test
+    void rolDelPersonalSinElPermisoNoVeNada() {
+        concede("Administrador", "USUARIOS");
         assertEquals(Alcance.NINGUNO, accesoContextoService.alcance("ALUMNOS", USUARIO, ROL_ACTIVO));
+    }
+
+    @Test
+    void elPortalDelApoderadoNoSeAbreAlPersonal() {
+        concede("Administrador", "PORTAL_APODERADO");
+        assertEquals(Alcance.NINGUNO, accesoContextoService.alcance("PORTAL_APODERADO", USUARIO, ROL_ACTIVO));
     }
 
     @Test

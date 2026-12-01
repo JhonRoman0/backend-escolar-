@@ -62,6 +62,7 @@ class ApiPermisoRegistroCoberturaTest {
         SecurityConfig.RUTAS_SOLO_AUTENTICADAS.forEach(ruta -> resueltas.add(new RutaResuelta(ruta, CUALQUIER_VERBO)));
         resueltas.add(new RutaResuelta("/**", RequestMethod.OPTIONS.name()));
         resueltas.add(new RutaResuelta(SecurityConfig.RUTA_IDENTIDAD_COLEGIO, RequestMethod.GET.name()));
+        resueltas.add(new RutaResuelta(SecurityConfig.RUTA_SELECCION_ROL, RequestMethod.POST.name()));
         return List.copyOf(resueltas);
     }
 

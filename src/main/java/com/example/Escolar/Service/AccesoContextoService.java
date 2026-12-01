@@ -106,7 +106,9 @@ public class AccesoContextoService {
                     && !"EVALUACIONES".equals(permisoCodigo)
                     && tieneAlumnosVinculados(idUsuario) ? Alcance.APODERADO : Alcance.NINGUNO;
         }
-        return Alcance.NINGUNO;
+        // Roles del personal (Administrador, Secretaria...): con el permiso ven todo.
+        // El portal es solo de cada apoderado: no se abre a otros roles.
+        return "PORTAL_APODERADO".equals(permisoCodigo) ? Alcance.NINGUNO : Alcance.TODO;
     }
 
     public Alcance vinculoEfectivo(Integer idUsuario, Integer idRolActivo) {

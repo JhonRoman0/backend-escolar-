@@ -47,6 +47,7 @@ public class ConcesionesService {
     private final RolPermisoAccionRepository rolPermisoAccionRepository;
     private final UsuarioRepository usuarioRepository;
     private final RolAsignadoResolver rolAsignadoResolver;
+    private final com.example.Escolar.Service.EventosService eventosService;
 
     static final long VIGENCIA_MS = 5_000;
 
@@ -138,6 +139,36 @@ public class ConcesionesService {
         InvalidacionPendiente pendiente = new InvalidacionPendiente();
         pendiente.ids.addAll(ids);
         TransactionSynchronizationManager.registerSynchronization(pendiente);
+    }
+
+    /**
+     * Cambio de docente: al titular y al sustituto les cambian las secciones, pero su
+     * sesión sigue valiendo (el alcance se calcula en cada petición). Tras guardar se
+     * limpia su caché y se avisa a sus pestañas para que recarguen, sin expulsarlos.
+     */
+    public void refrescarVinculoDespuesDeCommit(Collection<Integer> idsUsuarios) {
+        if (idsUsuarios == null) {
+            return;
+        }
+        Set<Integer> ids = idsUsuarios.stream().filter(Objects::nonNull)
+                .collect(Collectors.toCollection(LinkedHashSet::new));
+        if (ids.isEmpty()) {
+            return;
+        }
+        Runnable refrescar = () -> ids.forEach(id -> {
+            recientes.remove(id);
+            eventosService.avisarCuenta(id);
+        });
+        if (!TransactionSynchronizationManager.isSynchronizationActive()) {
+            refrescar.run();
+            return;
+        }
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                refrescar.run();
+            }
+        });
     }
 
     private void invalidarVinculo(Set<Integer> ids) {

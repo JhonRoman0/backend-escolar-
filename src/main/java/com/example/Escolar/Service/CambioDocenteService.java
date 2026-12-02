@@ -589,7 +589,8 @@ public class CambioDocenteService {
                 .map(Usuario::getIdUsuario)
                 .filter(Objects::nonNull)
                 .collect(Collectors.toCollection(LinkedHashSet::new));
-        concesionesService.invalidarVinculoDespuesDeCommit(ids);
+        // Sin cerrar su sesión: se avisa a sus pestañas para que recarguen sus secciones.
+        concesionesService.refrescarVinculoDespuesDeCommit(ids);
     }
 
     private MotivoCambioDocente validarMotivo(CambioDocenteRequest request) {

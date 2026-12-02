@@ -485,9 +485,10 @@ class AuthC3IntegradoTest {
                                               RolPermisoRepository rolPermisoRepository,
                                               RolPermisoAccionRepository rolPermisoAccionRepository,
                                               UsuarioRepository usuarioRepository,
-                                              RolAsignadoResolver rolAsignadoResolver) {
+                                              RolAsignadoResolver rolAsignadoResolver,
+                                              EventosService eventosService) {
             return new ConcesionesService(usuarioRolRepository, rolPermisoRepository,
-                    rolPermisoAccionRepository, usuarioRepository, rolAsignadoResolver);
+                    rolPermisoAccionRepository, usuarioRepository, rolAsignadoResolver, eventosService);
         }
 
         @Bean

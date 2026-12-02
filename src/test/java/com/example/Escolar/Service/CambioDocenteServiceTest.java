@@ -218,7 +218,7 @@ class CambioDocenteServiceTest {
     @Test
     void creaDefinitivoYTransfiereAlSustituto() {
         CambioDocenteResponse respuesta = service.create(new CambioDocenteRequest(
-                TipoCambioDocente.DEFINITIVO, hoy, null, 1, "Traslado", List.of(100), 11));
+                hoy, null, 1, "Traslado", List.of(100), 11));
 
         assertEquals(EstadoCambioDocente.APLICADO, respuesta.getEstado());
         assertEquals(11, respuesta.getIdDocenteNuevo());
@@ -238,7 +238,7 @@ class CambioDocenteServiceTest {
     @Test
     void creaTemporalConSustitutoYTransfiere() {
         CambioDocenteResponse respuesta = service.create(new CambioDocenteRequest(
-                TipoCambioDocente.TEMPORAL, hoy, hoy.plusDays(7), 1, "Licencia", List.of(100), 11));
+                hoy, hoy.plusDays(7), 1, "Licencia", List.of(100), 11));
 
         assertEquals(EstadoCambioDocente.VIGENTE, respuesta.getEstado());
         assertEquals(11, respuesta.getIdDocenteNuevo());
@@ -252,7 +252,7 @@ class CambioDocenteServiceTest {
     void rechazaCambioTemporalSinSustituto() {
         IllegalArgumentException ex = assertThrows(IllegalArgumentException.class,
                 () -> service.create(new CambioDocenteRequest(
-                        TipoCambioDocente.TEMPORAL, hoy, hoy.plusDays(7), 1, "Licencia", List.of(100), null)));
+                        hoy, hoy.plusDays(7), 1, "Licencia", List.of(100), null)));
 
         assertEquals("El docente sustituto es obligatorio", ex.getMessage());
         verify(asignacionRepository, never()).save(any());
@@ -264,7 +264,7 @@ class CambioDocenteServiceTest {
 
         IllegalArgumentException ex = assertThrows(IllegalArgumentException.class,
                 () -> service.create(new CambioDocenteRequest(
-                        TipoCambioDocente.TEMPORAL, hoy, hoy.plusDays(7), 1, "Licencia", List.of(100), 11)));
+                        hoy, hoy.plusDays(7), 1, "Licencia", List.of(100), 11)));
 
         assertEquals("La asignación #100 no está activa", ex.getMessage());
         verify(asignacionRepository, never()).save(any());
@@ -276,7 +276,7 @@ class CambioDocenteServiceTest {
                 .thenReturn(Optional.of(motivo));
 
         assertDoesNotThrow(() -> service.create(new CambioDocenteRequest(
-                TipoCambioDocente.TEMPORAL, hoy, hoy.plusDays(1), 1, "Licencia", List.of(100), 11)));
+                hoy, hoy.plusDays(1), 1, "Licencia", List.of(100), 11)));
     }
 
     @Test
@@ -289,7 +289,7 @@ class CambioDocenteServiceTest {
 
         IllegalArgumentException ex = assertThrows(IllegalArgumentException.class,
                 () -> service.create(new CambioDocenteRequest(
-                        TipoCambioDocente.TEMPORAL, hoy, hoy.plusDays(1), 1, "Licencia", List.of(100), 11)));
+                        hoy, hoy.plusDays(1), 1, "Licencia", List.of(100), 11)));
 
         assertTrue(ex.getMessage().contains("El motivo de cambio no está activo"));
     }
@@ -304,22 +304,20 @@ class CambioDocenteServiceTest {
 
         IllegalArgumentException ex = assertThrows(IllegalArgumentException.class,
                 () -> service.create(new CambioDocenteRequest(
-                        TipoCambioDocente.TEMPORAL, hoy, hoy.plusDays(1), 1, "Licencia", List.of(100), 11)));
+                        hoy, hoy.plusDays(1), 1, "Licencia", List.of(100), 11)));
 
         assertTrue(ex.getMessage().contains("El motivo de cambio no está activo"));
     }
 
     @Test
-    void rechazaMotivoIncompatibleConElTipo() {
+    void unMotivoYaNoSeRechazaPorTipoDeCambio() {
+        // Antes un motivo solo "definitivo" no servía para un cambio con fecha fin.
         motivo.setAplicaTemporal(false);
         when(motivoRepository.findByIdMotivoCambioDocenteAndAcceso(1, activo))
                 .thenReturn(Optional.of(motivo));
 
-        IllegalArgumentException ex = assertThrows(IllegalArgumentException.class,
-                () -> service.create(new CambioDocenteRequest(
-                        TipoCambioDocente.TEMPORAL, hoy, hoy.plusDays(1), 1, "Licencia", List.of(100), 11)));
-
-        assertTrue(ex.getMessage().contains("El motivo no aplica para este tipo de cambio"));
+        assertDoesNotThrow(() -> service.create(new CambioDocenteRequest(
+                hoy, hoy.plusDays(1), 1, "Licencia", List.of(100), 11)));
     }
 
     @Test
@@ -517,7 +515,7 @@ class CambioDocenteServiceTest {
 
         IllegalArgumentException ex = assertThrows(IllegalArgumentException.class,
                 () -> service.create(new CambioDocenteRequest(
-                        TipoCambioDocente.TEMPORAL, hoy, hoy.plusDays(7), 1, "Licencia", List.of(100), 11)));
+                        hoy, hoy.plusDays(7), 1, "Licencia", List.of(100), 11)));
 
         assertTrue(ex.getMessage().contains("ya tiene clase el lunes de 08:00–09:00"));
         verify(asignacionRepository, never()).save(any());
@@ -605,7 +603,7 @@ class CambioDocenteServiceTest {
 
         IllegalArgumentException ex = assertThrows(IllegalArgumentException.class,
                 () -> service.create(new CambioDocenteRequest(
-                        TipoCambioDocente.TEMPORAL, hoy, null, 1, "Licencia", List.of(100, 101), 11)));
+                        hoy, null, 1, "Licencia", List.of(100, 101), 11)));
 
         assertTrue(ex.getMessage().contains("asignaciones seleccionadas tienen un cruce"));
         verify(detalleRepository, never()).save(any());
@@ -683,7 +681,7 @@ class CambioDocenteServiceTest {
         when(cambioRepository.findById(7)).thenReturn(Optional.of(cambio));
 
         CambioDocenteResponse respuesta = service.actualizar(7, new CambioDocenteRequest(
-                TipoCambioDocente.TEMPORAL, hoy.plusDays(3), hoy.plusDays(8), 2,
+                hoy.plusDays(3), hoy.plusDays(8), 2,
                 "Detalle editado", List.of(100, 101), 11));
 
         assertEquals(EstadoCambioDocente.PROGRAMADO, respuesta.getEstado());
@@ -719,7 +717,7 @@ class CambioDocenteServiceTest {
         when(cambioRepository.findById(7)).thenReturn(Optional.of(cambio));
 
         CambioDocenteResponse respuesta = service.actualizar(7, new CambioDocenteRequest(
-                TipoCambioDocente.DEFINITIVO, hoy.plusDays(2), null, 1,
+                hoy.plusDays(2), null, 1,
                 "Traslado", List.of(103), 13));
 
         assertEquals(TipoCambioDocente.DEFINITIVO, respuesta.getTipo());
@@ -769,13 +767,13 @@ class CambioDocenteServiceTest {
         when(cambioRepository.findById(7)).thenReturn(Optional.of(cambio));
 
         List<CambioDocenteRequest> intentos = List.of(
-                new CambioDocenteRequest(TipoCambioDocente.DEFINITIVO, hoy.minusDays(3), null, 1,
+                new CambioDocenteRequest(hoy.minusDays(3), null, 1,
                         "Obs", List.of(100), 11),
-                new CambioDocenteRequest(TipoCambioDocente.TEMPORAL, hoy.minusDays(2), hoy.plusDays(7), 1,
+                new CambioDocenteRequest(hoy.minusDays(2), hoy.plusDays(7), 1,
                         "Obs", List.of(100), 11),
-                new CambioDocenteRequest(TipoCambioDocente.TEMPORAL, hoy.minusDays(3), hoy.plusDays(7), 1,
+                new CambioDocenteRequest(hoy.minusDays(3), hoy.plusDays(7), 1,
                         "Obs", List.of(101), 11),
-                new CambioDocenteRequest(TipoCambioDocente.TEMPORAL, hoy.minusDays(3), hoy.plusDays(7), 1,
+                new CambioDocenteRequest(hoy.minusDays(3), hoy.plusDays(7), 1,
                         "Obs", List.of(100), 12));
         for (int i = 0; i < intentos.size(); i++) {
             final int indice = i;
@@ -800,7 +798,7 @@ class CambioDocenteServiceTest {
 
         IllegalArgumentException error = assertThrows(IllegalArgumentException.class,
                 () -> service.actualizar(7, new CambioDocenteRequest(
-                        TipoCambioDocente.TEMPORAL, hoy.minusDays(3), hoy.plusDays(7), 1,
+                        hoy.minusDays(3), hoy.plusDays(7), 1,
                         "Obs", List.of(100), 11)));
 
         assertTrue(error.getMessage().contains("cambios programados"));
@@ -815,7 +813,7 @@ class CambioDocenteServiceTest {
 
             IllegalArgumentException error = assertThrows(IllegalArgumentException.class,
                     () -> service.actualizar(7, new CambioDocenteRequest(
-                            TipoCambioDocente.TEMPORAL, hoy, hoy.plusDays(7), 1,
+                            hoy, hoy.plusDays(7), 1,
                             "Obs", List.of(100), 11)));
 
             assertTrue(error.getMessage().contains("cambios programados"));
@@ -836,7 +834,7 @@ class CambioDocenteServiceTest {
                 .thenReturn(List.of(detalle));
 
         CambioDocenteResponse respuesta = service.actualizar(7, new CambioDocenteRequest(
-                TipoCambioDocente.TEMPORAL, hoy.plusDays(2), hoy.plusDays(7), 1,
+                hoy.plusDays(2), hoy.plusDays(7), 1,
                 "Obs", List.of(100), 11));
 
         assertEquals(EstadoCambioDocente.PROGRAMADO, respuesta.getEstado());
@@ -857,7 +855,7 @@ class CambioDocenteServiceTest {
 
         IllegalArgumentException error = assertThrows(IllegalArgumentException.class,
                 () -> service.actualizar(7, new CambioDocenteRequest(
-                        TipoCambioDocente.TEMPORAL, hoy.plusDays(2), hoy.plusDays(7), 1,
+                        hoy.plusDays(2), hoy.plusDays(7), 1,
                         "Obs", List.of(100), 11)));
 
         assertTrue(error.getMessage().contains("ya participa en un cambio de docente pendiente"));
@@ -878,7 +876,7 @@ class CambioDocenteServiceTest {
         when(cambioRepository.findById(7)).thenReturn(Optional.of(cambio));
 
         CambioDocenteResponse respuesta = service.actualizar(7, new CambioDocenteRequest(
-                TipoCambioDocente.TEMPORAL, hoy, hoy.plusDays(7), 1,
+                hoy, hoy.plusDays(7), 1,
                 "Obs", List.of(100, 101), 11));
 
         assertEquals(EstadoCambioDocente.VIGENTE, respuesta.getEstado());
@@ -1027,6 +1025,68 @@ class CambioDocenteServiceTest {
         docente.setAcceso(activo);
         docente.setUsuario(u);
         return docente;
+    }
+
+    // ───────────── Sin tipo: la fecha fin decide; fechas dentro del año escolar ─────────────
+
+    @Test
+    void conFechaFinQuedaVigenteYSinElla_esPermanente() {
+        CambioDocenteResponse conFin = service.create(new CambioDocenteRequest(
+                hoy, hoy.plusDays(5), 1, "Licencia", List.of(100), 11));
+        assertEquals(EstadoCambioDocente.VIGENTE, conFin.getEstado());
+
+        asignacion.setDocente(titular);
+        CambioDocenteResponse sinFin = service.create(new CambioDocenteRequest(
+                hoy, null, 1, "Traslado", List.of(100), 11));
+        assertEquals(EstadoCambioDocente.APLICADO, sinFin.getEstado());
+    }
+
+    @Test
+    void lasFechasNoSalenDelAnioEscolar() {
+        anio.setFechaInicio(hoy.minusDays(30));
+        anio.setFechaFin(hoy.plusDays(10));
+
+        IllegalArgumentException finFuera = assertThrows(IllegalArgumentException.class,
+                () -> service.create(new CambioDocenteRequest(hoy, hoy.plusDays(11), 1, "Licencia", List.of(100), 11)));
+        assertTrue(finFuera.getMessage().contains("no puede pasar del último día del año escolar 2026"), finFuera.getMessage());
+
+        IllegalArgumentException inicioAntes = assertThrows(IllegalArgumentException.class,
+                () -> service.create(new CambioDocenteRequest(hoy.minusDays(31), hoy, 1, "Licencia", List.of(100), 11)));
+        assertTrue(inicioAntes.getMessage().contains("dentro del año escolar 2026"), inicioAntes.getMessage());
+
+        IllegalArgumentException finAntesDeInicio = assertThrows(IllegalArgumentException.class,
+                () -> service.create(new CambioDocenteRequest(hoy, hoy.minusDays(1), 1, "Licencia", List.of(100), 11)));
+        assertTrue(finAntesDeInicio.getMessage().contains("anterior a la fecha de inicio"), finAntesDeInicio.getMessage());
+
+        // El último día del año sí se acepta.
+        assertDoesNotThrow(() -> service.create(new CambioDocenteRequest(
+                hoy, hoy.plusDays(10), 1, "Licencia", List.of(100), 11)));
+    }
+
+    @Test
+    void unAnioSinFechaDeFinNoLimitaElFin() {
+        anio.setFechaFin(null);
+        assertDoesNotThrow(() -> service.create(new CambioDocenteRequest(
+                hoy, hoy.plusDays(400), 1, "Licencia", List.of(100), 11)));
+    }
+
+    @Test
+    void aUnCambioVigenteSeLeMueveLaFechaFinPeroNoSeLeQuita() {
+        anio.setFechaFin(hoy.plusDays(20));
+        CambioDocente cambio = cambio(EstadoCambioDocente.VIGENTE, TipoCambioDocente.TEMPORAL);
+        cambio.setFechaFin(hoy.plusDays(2));
+        when(cambioRepository.findById(7)).thenReturn(Optional.of(cambio));
+
+        IllegalArgumentException quitar = assertThrows(IllegalArgumentException.class,
+                () -> service.editarVigente(7, new EditarCambioVigenteRequest(1, null, null)));
+        assertTrue(quitar.getMessage().contains("No se puede quitar la fecha de fin"), quitar.getMessage());
+
+        IllegalArgumentException fuera = assertThrows(IllegalArgumentException.class,
+                () -> service.editarVigente(7, new EditarCambioVigenteRequest(1, null, hoy.plusDays(21))));
+        assertTrue(fuera.getMessage().contains("último día del año escolar"), fuera.getMessage());
+
+        service.editarVigente(7, new EditarCambioVigenteRequest(1, null, hoy.plusDays(20)));
+        assertEquals(hoy.plusDays(20), cambio.getFechaFin());
     }
 
     private CambioDocente cambio(EstadoCambioDocente estado, TipoCambioDocente tipo) {

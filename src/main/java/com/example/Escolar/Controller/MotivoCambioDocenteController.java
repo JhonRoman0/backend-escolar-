@@ -2,7 +2,6 @@ package com.example.Escolar.Controller;
 
 import com.example.Escolar.Dto.MotivoCambioDocenteRequest;
 import com.example.Escolar.Dto.MotivoCambioDocenteResponse;
-import com.example.Escolar.Model.TipoCambioDocente;
 import com.example.Escolar.Service.MotivoCambioDocenteService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -19,8 +18,8 @@ public class MotivoCambioDocenteController {
     private final MotivoCambioDocenteService motivoService;
 
     @GetMapping
-    public List<MotivoCambioDocenteResponse> getAll(@RequestParam(required = false) TipoCambioDocente tipo) {
-        return tipo == null ? motivoService.getAll() : motivoService.getByTipo(tipo);
+    public List<MotivoCambioDocenteResponse> getAll() {
+        return motivoService.getAll();
     }
 
     @PostMapping

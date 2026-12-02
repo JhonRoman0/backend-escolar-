@@ -117,11 +117,12 @@ public class CambioDocenteService {
         validarIncompatibilidad(ids, null);
 
         CambioDocente cambio = new CambioDocente();
-        cambio.setTipo(request.tipo());
+        validarFechasDelAnio(asignaciones.get(0).getAnioEscolar(), request.fechaInicio(), request.fechaFin());
+        cambio.setTipo(tipoSegun(request.fechaFin()));
         cambio.setEstado(estadoInicial(request, hoy));
         cambio.setAnioEscolar(asignaciones.get(0).getAnioEscolar());
         cambio.setFechaInicio(request.fechaInicio());
-        cambio.setFechaFin(request.tipo() == TipoCambioDocente.TEMPORAL ? request.fechaFin() : null);
+        cambio.setFechaFin(request.fechaFin());
         cambio.setDocenteAnterior(titular);
         cambio.setDocenteNuevo(sustituto);
         cambio.setMotivo(motivo.getNombre());
@@ -177,12 +178,13 @@ public class CambioDocenteService {
         List<CambioDocenteAsignacion> detalles =
                 sincronizarDetalles(cambio, asignaciones, titular, sustituto, detallesPorAsignacion);
 
+        validarFechasDelAnio(asignaciones.get(0).getAnioEscolar(), request.fechaInicio(), request.fechaFin());
         EstadoCambioDocente estadoCalculado = estadoInicial(request, hoy);
-        cambio.setTipo(request.tipo());
+        cambio.setTipo(tipoSegun(request.fechaFin()));
         cambio.setEstado(estadoCalculado);
         cambio.setAnioEscolar(asignaciones.get(0).getAnioEscolar());
         cambio.setFechaInicio(request.fechaInicio());
-        cambio.setFechaFin(request.tipo() == TipoCambioDocente.TEMPORAL ? request.fechaFin() : null);
+        cambio.setFechaFin(request.fechaFin());
         cambio.setDocenteAnterior(titular);
         cambio.setDocenteNuevo(sustituto);
         cambio.setMotivo(motivo.getNombre());
@@ -205,12 +207,16 @@ public class CambioDocenteService {
         if (cambio.getEstado() != EstadoCambioDocente.VIGENTE) {
             throw new IllegalArgumentException("Solo se pueden editar cambios VIGENTE");
         }
-        MotivoCambioDocente motivo = validarMotivoYFechas(
-                request.idMotivo(), cambio.getTipo(), cambio.getFechaInicio(), request.fechaFin());
+        // Quitarle la fecha fin lo volvería permanente a mitad de camino: para terminarlo, Finalizar.
+        if (cambio.getFechaFin() != null && request.fechaFin() == null) {
+            throw new IllegalArgumentException("No se puede quitar la fecha de fin de un cambio vigente; usa Finalizar");
+        }
+        MotivoCambioDocente motivo = validarMotivoActivo(request.idMotivo());
+        validarFin(cambio.getAnioEscolar(), cambio.getFechaInicio(), request.fechaFin());
         cambio.setMotivo(motivo.getNombre());
         cambio.setMotivoRelacionado(motivo);
         cambio.setMotivoDetalle(request.motivoDetalle());
-        cambio.setFechaFin(cambio.getTipo() == TipoCambioDocente.TEMPORAL ? request.fechaFin() : null);
+        cambio.setFechaFin(request.fechaFin());
         cambio.setOrigenUltimaOperacion(OrigenOperacion.MANUAL);
         cambio.setUsuarioUltimaOperacion(usuarioAutenticado());
         return toResponse(cambioRepository.save(cambio));
@@ -587,33 +593,50 @@ public class CambioDocenteService {
     }
 
     private MotivoCambioDocente validarMotivo(CambioDocenteRequest request) {
-        MotivoCambioDocente motivo = validarMotivoYFechas(
-                request.idMotivo(), request.tipo(), request.fechaInicio(), request.fechaFin());
+        MotivoCambioDocente motivo = validarMotivoActivo(request.idMotivo());
         if (request.idDocenteSustituto() == null) {
             throw new IllegalArgumentException("El docente sustituto es obligatorio");
         }
         return motivo;
     }
 
-    private MotivoCambioDocente validarMotivoYFechas(Integer idMotivo, TipoCambioDocente tipo,
-                                                     LocalDate fechaInicio, LocalDate fechaFin) {
-        MotivoCambioDocente motivo = motivoRepository
+    private MotivoCambioDocente validarMotivoActivo(Integer idMotivo) {
+        return motivoRepository
                 .findByIdMotivoCambioDocenteAndAcceso(idMotivo, activo())
                 .orElseThrow(() -> new IllegalArgumentException("El motivo de cambio no está activo"));
-        boolean aplica = tipo == TipoCambioDocente.TEMPORAL
-                ? Boolean.TRUE.equals(motivo.getAplicaTemporal())
-                : Boolean.TRUE.equals(motivo.getAplicaDefinitivo());
-        if (!aplica) {
-            throw new IllegalArgumentException("El motivo no aplica para este tipo de cambio");
+    }
+
+    /** Con fecha fin las clases vuelven al titular (temporal); sin ella el cambio es permanente. */
+    static TipoCambioDocente tipoSegun(LocalDate fechaFin) {
+        return fechaFin != null ? TipoCambioDocente.TEMPORAL : TipoCambioDocente.DEFINITIVO;
+    }
+
+    private static final java.time.format.DateTimeFormatter DIA = java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy");
+
+    /** El cambio pertenece al año escolar de sus asignaciones: sus fechas no salen de él. */
+    private void validarFechasDelAnio(AnioEscolar anio, LocalDate fechaInicio, LocalDate fechaFin) {
+        if (anio != null && anio.getFechaInicio() != null && fechaInicio.isBefore(anio.getFechaInicio())) {
+            throw new IllegalArgumentException("La fecha de inicio debe estar dentro del año escolar " + anio.getAnio()
+                    + " (desde el " + DIA.format(anio.getFechaInicio()) + ")");
         }
-        if (tipo == TipoCambioDocente.DEFINITIVO && fechaFin != null) {
-            throw new IllegalArgumentException("Los cambios definitivos no admiten fecha de fin");
+        if (anio != null && anio.getFechaFin() != null && fechaInicio.isAfter(anio.getFechaFin())) {
+            throw new IllegalArgumentException("La fecha de inicio debe estar dentro del año escolar " + anio.getAnio()
+                    + " (hasta el " + DIA.format(anio.getFechaFin()) + ")");
         }
-        if (tipo == TipoCambioDocente.TEMPORAL && fechaFin != null
-                && fechaFin.isBefore(fechaInicio)) {
+        validarFin(anio, fechaInicio, fechaFin);
+    }
+
+    private void validarFin(AnioEscolar anio, LocalDate fechaInicio, LocalDate fechaFin) {
+        if (fechaFin == null) {
+            return;
+        }
+        if (fechaFin.isBefore(fechaInicio)) {
             throw new IllegalArgumentException("La fecha de fin no puede ser anterior a la fecha de inicio");
         }
-        return motivo;
+        if (anio != null && anio.getFechaFin() != null && fechaFin.isAfter(anio.getFechaFin())) {
+            throw new IllegalArgumentException("La fecha de fin no puede pasar del último día del año escolar "
+                    + anio.getAnio() + " (" + DIA.format(anio.getFechaFin()) + ")");
+        }
     }
 
     private List<Asignacion> validarAsignaciones(CambioDocenteRequest request) {
@@ -752,7 +775,7 @@ public class CambioDocenteService {
         if (request.fechaInicio().isAfter(hoy)) {
             return EstadoCambioDocente.PROGRAMADO;
         }
-        return request.tipo() == TipoCambioDocente.DEFINITIVO
+        return tipoSegun(request.fechaFin()) == TipoCambioDocente.DEFINITIVO
                 ? EstadoCambioDocente.APLICADO
                 : EstadoCambioDocente.VIGENTE;
     }

@@ -8,8 +8,8 @@ import java.time.LocalDate;
 import java.util.List;
 
 public record CambioDocenteRequest(
-        @NotNull TipoCambioDocente tipo,
         @NotNull LocalDate fechaInicio,
+        // Con fecha fin, las clases vuelven al titular ese día; sin ella, el cambio es permanente.
         LocalDate fechaFin,
         @NotNull Integer idMotivo,
         String motivoDetalle,

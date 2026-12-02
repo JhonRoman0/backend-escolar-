@@ -4,7 +4,6 @@ import com.example.Escolar.Dto.MotivoCambioDocenteRequest;
 import com.example.Escolar.Dto.MotivoCambioDocenteResponse;
 import com.example.Escolar.Exception.ResourceNotFoundException;
 import com.example.Escolar.Model.MotivoCambioDocente;
-import com.example.Escolar.Model.TipoCambioDocente;
 import com.example.Escolar.Repository.AccesoRepository;
 import com.example.Escolar.Repository.MotivoCambioDocenteRepository;
 import com.example.Escolar.Util.FechaColegio;
@@ -25,23 +24,14 @@ public class MotivoCambioDocenteService {
         return motivoRepository.findByAccesoNot(eliminado()).stream().map(this::toResponse).toList();
     }
 
-    public List<MotivoCambioDocenteResponse> getByTipo(TipoCambioDocente tipo) {
-        return activos().stream()
-                .filter(m -> tipo == TipoCambioDocente.TEMPORAL
-                        ? Boolean.TRUE.equals(m.getAplicaTemporal())
-                        : Boolean.TRUE.equals(m.getAplicaDefinitivo()))
-                .map(this::toResponse)
-                .toList();
-    }
-
     @Transactional
     public MotivoCambioDocenteResponse create(MotivoCambioDocenteRequest request) {
         String nombre = request.nombre().trim();
         validarNombre(nombre, null);
         MotivoCambioDocente motivo = new MotivoCambioDocente();
         motivo.setNombre(nombre);
-        motivo.setAplicaTemporal(request.aplicaTemporal());
-        motivo.setAplicaDefinitivo(request.aplicaDefinitivo());
+        motivo.setAplicaTemporal(true);
+        motivo.setAplicaDefinitivo(true);
         motivo.setFechaRegistro(FechaColegio.hoy());
         motivo.setAcceso(activo());
         return toResponse(motivoRepository.save(motivo));
@@ -53,8 +43,6 @@ public class MotivoCambioDocenteService {
         String nombre = request.nombre().trim();
         validarNombre(nombre, id);
         motivo.setNombre(nombre);
-        motivo.setAplicaTemporal(request.aplicaTemporal());
-        motivo.setAplicaDefinitivo(request.aplicaDefinitivo());
         return toResponse(motivoRepository.save(motivo));
     }
 

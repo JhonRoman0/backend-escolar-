@@ -5,7 +5,8 @@ import jakarta.validation.constraints.NotNull;
 
 public record MotivoCambioDocenteRequest(
         @NotBlank String nombre,
-        @NotNull Boolean aplicaTemporal,
-        @NotNull Boolean aplicaDefinitivo
+        // Ya no se usan (el cambio no tiene tipo): opcionales; se guardan en "sí".
+        Boolean aplicaTemporal,
+        Boolean aplicaDefinitivo
 ) {
 }

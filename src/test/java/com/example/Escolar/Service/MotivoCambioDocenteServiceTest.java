@@ -2,7 +2,6 @@ package com.example.Escolar.Service;
 
 import com.example.Escolar.Dto.MotivoCambioDocenteRequest;
 import com.example.Escolar.Model.Acceso;
-import com.example.Escolar.Model.TipoCambioDocente;
 import com.example.Escolar.Repository.AccesoRepository;
 import com.example.Escolar.Repository.MotivoCambioDocenteRepository;
 import org.junit.jupiter.api.BeforeEach;
@@ -52,8 +51,6 @@ class MotivoCambioDocenteServiceTest {
         when(motivoRepository.findByAccesoNot(eliminado)).thenReturn(List.of());
 
         assertTrue(service.getAll().isEmpty());
-        assertTrue(service.getByTipo(TipoCambioDocente.TEMPORAL).isEmpty());
-        assertTrue(service.getByTipo(TipoCambioDocente.DEFINITIVO).isEmpty());
     }
 
     @Test
@@ -71,10 +68,11 @@ class MotivoCambioDocenteServiceTest {
         when(motivoRepository.existsByNombreIgnoreCaseAndAccesoNot("Licencia", eliminado)).thenReturn(false);
         when(motivoRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
 
-        var respuesta = service.create(new MotivoCambioDocenteRequest(" Licencia ", true, false));
+        // El cambio ya no tiene tipo: lo que llegue en aplicaTemporal/Definitivo se ignora.
+        var respuesta = service.create(new MotivoCambioDocenteRequest(" Licencia ", null, false));
 
         assertEquals("Licencia", respuesta.nombre());
         assertEquals(true, respuesta.aplicaTemporal());
-        assertEquals(false, respuesta.aplicaDefinitivo());
+        assertEquals(true, respuesta.aplicaDefinitivo());
     }
 }

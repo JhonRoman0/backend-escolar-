@@ -54,6 +54,8 @@ class ConcesionesServiceTest {
     private UsuarioRepository usuarioRepository;
     @Mock
     private RolAsignadoResolver rolAsignadoResolver;
+    @Mock
+    private com.example.Escolar.Service.EventosService eventosService;
     @InjectMocks
     private ConcesionesService service;
 
@@ -390,5 +392,14 @@ class ConcesionesServiceTest {
         service.accionesPorPermiso(1, 11);
 
         verify(usuarioRolRepository, times(2)).findByUsuarioIdUsuario(1);
+    }
+
+    @Test
+    void refrescarElVinculoAvisaSinSubirLaVersionDeSesion() {
+        service.refrescarVinculoDespuesDeCommit(List.of(5, 6));
+
+        verify(eventosService).avisarCuenta(5);
+        verify(eventosService).avisarCuenta(6);
+        verify(usuarioRepository, never()).incrementarVersionToken(any(), any());
     }
 }

@@ -49,13 +49,20 @@ public class JwtAuthFilter extends OncePerRequestFilter {
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain filterChain)
             throws ServletException, IOException {
         if (rechazarCsrfPorCookie(request)) {
-            escribir403(response, null, "Origen no autorizado", null, null, null, false);
+            escribir403(response, null, "Origen no autorizado", null, null, null, false, null);
             return;
         }
 
         String token = extraerToken(request);
         Claims claims = token == null ? null : parsearToken(token);
         if (claims != null && !"/auth/logout".equals(request.getServletPath()) && dispositivoQuitado(claims)) {
+            // En rutas públicas (p. ej. volver a ingresar) se ignora el token; en las demás
+            // se avisa el motivo para que el usuario sepa por qué se cierra su sesión.
+            if (!permitida(request.getServletPath(), Set.of())) {
+                escribir403(response, VigenciaNoValidaException.CODIGO_DISPOSITIVO_QUITADO,
+                        VigenciaNoValidaException.MENSAJE_DISPOSITIVO_QUITADO, null, null, null, false, null);
+                return;
+            }
             claims = null;
         }
         if (claims != null) {
@@ -78,20 +85,21 @@ public class JwtAuthFilter extends OncePerRequestFilter {
                 if (bloqueo != null) {
                     EstadoVigencia estado = bloqueo.getEstado();
                     escribir403(response, bloqueo.getCodigo(), bloqueo.getMessage(), bloqueo.getFechaInicio(),
-                            bloqueo.getFechaFin(), estado == null ? null : estado.name(), true);
+                            bloqueo.getFechaFin(), estado == null ? null : estado.name(), true, bloqueo.getMotivo());
                     return;
                 }
 
                 bloqueo = validarRolActivo(claims);
                 if (bloqueo != null) {
-                    escribir403(response, bloqueo.getCodigo(), bloqueo.getMessage(), null, null, null, false);
+                    escribir403(response, bloqueo.getCodigo(), bloqueo.getMessage(), null, null, null, false,
+                            bloqueo.getMotivo());
                     return;
                 }
             }
 
             if (jwtService.isCambioContrasenaPendiente(claims) && !permitidaConCambioPendiente(ruta)) {
                 escribir403(response, CODIGO_CAMBIO_PENDIENTE,
-                        "Debe cambiar su contraseña antes de continuar", null, null, null, false);
+                        "Debe cambiar su contraseña antes de continuar", null, null, null, false, null);
                 return;
             }
         }
@@ -130,7 +138,7 @@ public class JwtAuthFilter extends OncePerRequestFilter {
         Integer versionActual = datos.getVersionToken() == null ? 0 : datos.getVersionToken();
         if (!Objects.equals(versionActual, versionToken)) {
             return new VigenciaNoValidaException(VigenciaNoValidaException.CODIGO_TOKEN_OBSOLETO,
-                    "Su sesión quedó obsoleta. Vuelva a iniciar sesión.");
+                    "Su sesión quedó obsoleta. Vuelva a iniciar sesión.", datos.getMotivoCierreSesion());
         }
         LocalDate fechaInicio = datos.getFechaInicioVigencia();
         LocalDate fechaFin = datos.getFechaFinVigencia();
@@ -150,13 +158,15 @@ public class JwtAuthFilter extends OncePerRequestFilter {
         Integer idRolActivo = jwtService.getIdRolActivo(claims);
         if (idRolActivo == null || !concesionesService.rolActivoValido(idUsuario, idRolActivo)) {
             return new VigenciaNoValidaException(VigenciaNoValidaException.CODIGO_ROL_NO_DISPONIBLE,
-                    VigenciaNoValidaException.MENSAJE_ROL_NO_DISPONIBLE);
+                    VigenciaNoValidaException.MENSAJE_ROL_NO_DISPONIBLE,
+                    concesionesService.estadoRolNoDisponible(idUsuario, idRolActivo));
         }
         return null;
     }
 
     private void escribir403(HttpServletResponse response, String codigo, String mensaje,
-                             LocalDate fechaInicio, LocalDate fechaFin, String estado, boolean incluirVigencia)
+                             LocalDate fechaInicio, LocalDate fechaFin, String estado, boolean incluirVigencia,
+                             String motivo)
             throws IOException {
         response.setStatus(403);
         response.setContentType("application/json");
@@ -167,6 +177,9 @@ public class JwtAuthFilter extends OncePerRequestFilter {
         }
         if (mensaje != null) {
             json.append(",\"message\":\"").append(escapeJson(mensaje)).append('"');
+        }
+        if (motivo != null) {
+            json.append(",\"motivo\":\"").append(escapeJson(motivo)).append('"');
         }
         if (incluirVigencia) {
             json.append(",\"fechaInicio\":").append(fechaJson(fechaInicio));

@@ -226,7 +226,7 @@ class ConcesionesServiceTest {
         service.invalidarCambioRoles(1);
         service.accionesPorPermiso(1, 11);
 
-        verify(usuarioRepository).incrementarVersionToken(Set.of(1), AccesoConstants.ELIMINADO);
+        verify(usuarioRepository).incrementarVersionToken(Set.of(1), AccesoConstants.ELIMINADO, "ROLES");
         verify(usuarioRolRepository, org.mockito.Mockito.times(2)).findByUsuarioIdUsuario(1);
     }
 
@@ -240,9 +240,39 @@ class ConcesionesServiceTest {
 
         service.invalidarPermisosDelRol(11);
 
-        verify(usuarioRepository).incrementarVersionToken(eq(Set.of(1)), eq(AccesoConstants.ELIMINADO));
+        verify(usuarioRepository).incrementarVersionToken(eq(Set.of(1)), eq(AccesoConstants.ELIMINADO), eq("PERMISOS"));
         verify(usuarioRepository, never()).findAll();
         verify(usuarioRepository, never()).save(any());
+    }
+
+    @Test
+    void cerrarSesionesAvisaEnVivoParaMostrarElMotivo() {
+        Rol rol = rol(11, AccesoConstants.ACTIVO);
+        when(usuarioRolRepository.findByRolIdRol(11)).thenReturn(List.of(usuarioRol(rol, 1, AccesoConstants.ACTIVO)));
+
+        service.invalidarPermisosDelRol(11);
+
+        verify(eventosService).avisarCuenta(1);
+    }
+
+    @Test
+    void refrescarUsuariosDelRolNoCierraSesiones() {
+        Rol rol = rol(11, AccesoConstants.ACTIVO);
+        when(usuarioRolRepository.findByRolIdRol(11)).thenReturn(List.of(usuarioRol(rol, 1, AccesoConstants.ACTIVO)));
+
+        service.refrescarUsuariosDelRol(11);
+
+        verify(eventosService).avisarCuenta(1);
+        verify(usuarioRepository, never()).incrementarVersionToken(any(), any(), any());
+    }
+
+    @Test
+    void estadoRolNoDisponibleDistingueSuspension() {
+        Rol docente = rol(11, AccesoConstants.ACTIVO);
+        when(rolAsignadoResolver.resolver(1)).thenReturn(List.of(estado(docente, EstadoRol.SUSPENDIDO)));
+
+        assertEquals("SUSPENDIDO", service.estadoRolNoDisponible(1, 11));
+        assertNull(service.estadoRolNoDisponible(1, 99));
     }
 
     @Test
@@ -255,7 +285,7 @@ class ConcesionesServiceTest {
 
         service.invalidarPermisosDelPermiso(3);
 
-        verify(usuarioRepository).incrementarVersionToken(eq(Set.of(4)), eq(AccesoConstants.ELIMINADO));
+        verify(usuarioRepository).incrementarVersionToken(eq(Set.of(4)), eq(AccesoConstants.ELIMINADO), eq("PERMISOS"));
         verify(usuarioRepository, never()).findAll();
     }
 
@@ -273,7 +303,7 @@ class ConcesionesServiceTest {
 
         assertFalse(service.rolActivoValido(1, 11));
         verify(rolAsignadoResolver, times(2)).resolver(eq(1), anyList());
-        verify(usuarioRepository, never()).incrementarVersionToken(any(), any());
+        verify(usuarioRepository, never()).incrementarVersionToken(any(), any(), any());
     }
 
     @Test
@@ -334,7 +364,7 @@ class ConcesionesServiceTest {
         service.invalidarCambioRoles(1);
 
         assertFalse(service.rolActivoValido(1, 11));
-        verify(usuarioRepository).incrementarVersionToken(Set.of(1), AccesoConstants.ELIMINADO);
+        verify(usuarioRepository).incrementarVersionToken(Set.of(1), AccesoConstants.ELIMINADO, "ROLES");
         verify(rolAsignadoResolver, times(2)).resolver(eq(1), anyList());
     }
 
@@ -400,6 +430,6 @@ class ConcesionesServiceTest {
 
         verify(eventosService).avisarCuenta(5);
         verify(eventosService).avisarCuenta(6);
-        verify(usuarioRepository, never()).incrementarVersionToken(any(), any());
+        verify(usuarioRepository, never()).incrementarVersionToken(any(), any(), any());
     }
 }

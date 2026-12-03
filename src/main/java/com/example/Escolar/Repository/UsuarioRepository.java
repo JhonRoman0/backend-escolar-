@@ -101,18 +101,20 @@ public interface UsuarioRepository extends JpaRepository<Usuario, Integer>, Usua
     List<String> administradoresSinCorreo(@Param("activo") Long activo, @Param("eliminado") Long eliminado);
 
     @Modifying(clearAutomatically = true, flushAutomatically = true)
-    @Query("update Usuario u set u.versionToken = coalesce(u.versionToken, 0) + 1 "
+    @Query("update Usuario u set u.versionToken = coalesce(u.versionToken, 0) + 1, u.motivoCierreSesion = :motivo "
             + "where u.idUsuario in :ids and u.acceso.idAcceso <> :eliminado")
     @Transactional(propagation = Propagation.REQUIRES_NEW)
-    int incrementarVersionToken(@Param("ids") Collection<Integer> ids, @Param("eliminado") Long eliminado);
+    int incrementarVersionToken(@Param("ids") Collection<Integer> ids, @Param("eliminado") Long eliminado,
+                                @Param("motivo") String motivo);
 
     @Modifying(clearAutomatically = true, flushAutomatically = true)
-    @Query("update Usuario u set u.versionToken = coalesce(u.versionToken, 0) + 1 "
+    @Query("update Usuario u set u.versionToken = coalesce(u.versionToken, 0) + 1, u.motivoCierreSesion = :motivo "
             + "where u.idUsuario = :idUsuario and u.acceso.idAcceso <> :eliminado "
             + "and coalesce(u.versionToken, 0) = :versionToken")
     int incrementarVersionTokenSiCoincide(@Param("idUsuario") Integer idUsuario,
                                           @Param("versionToken") int versionToken,
-                                          @Param("eliminado") Long eliminado);
+                                          @Param("eliminado") Long eliminado,
+                                          @Param("motivo") String motivo);
 
     Optional<Usuario> findByGmailAndAccesoNot(String gmail, Acceso acceso);
 
@@ -120,7 +122,7 @@ public interface UsuarioRepository extends JpaRepository<Usuario, Integer>, Usua
 
     @Query("select u.idUsuario as idUsuario, u.fechaInicioVigencia as fechaInicioVigencia, "
             + "u.fechaFinVigencia as fechaFinVigencia, u.versionToken as versionToken, "
-            + "u.acceso.idAcceso as accesoId from Usuario u "
+            + "u.motivoCierreSesion as motivoCierreSesion, u.acceso.idAcceso as accesoId from Usuario u "
             + "where u.idUsuario = :id and u.acceso.idAcceso <> :eliminado")
     Optional<UsuarioVigenciaSesion> findVigenciaSesion(@Param("id") Integer id, @Param("eliminado") Long eliminado);
 }

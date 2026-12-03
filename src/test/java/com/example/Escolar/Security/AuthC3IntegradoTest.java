@@ -388,6 +388,11 @@ class AuthC3IntegradoTest {
             }
 
             @Override
+            public String getMotivoCierreSesion() {
+                return null;
+            }
+
+            @Override
             public Long getAccesoId() {
                 return AccesoConstants.ACTIVO;
             }

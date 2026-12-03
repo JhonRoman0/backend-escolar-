@@ -65,6 +65,10 @@ class JwtAuthFilterVigenciaTest {
     }
 
     private UsuarioVigenciaSesion sesion(LocalDate inicio, LocalDate fin, Integer versionToken) {
+        return sesion(inicio, fin, versionToken, null);
+    }
+
+    private UsuarioVigenciaSesion sesion(LocalDate inicio, LocalDate fin, Integer versionToken, String motivo) {
         return new UsuarioVigenciaSesion() {
             @Override
             public Integer getIdUsuario() {
@@ -84,6 +88,11 @@ class JwtAuthFilterVigenciaTest {
             @Override
             public Integer getVersionToken() {
                 return versionToken;
+            }
+
+            @Override
+            public String getMotivoCierreSesion() {
+                return motivo;
             }
 
             @Override
@@ -200,8 +209,18 @@ class JwtAuthFilterVigenciaTest {
         String quitado = jwtService.generarToken(1, "ADM20240001", 7, List.of("ADMIN"), false, null, 0, 40);
         String otro = jwtService.generarToken(1, "ADM20240001", 7, List.of("ADMIN"), false, null, 0, 41);
 
-        // Sin autenticación: Spring responde 401 y el navegador vuelve al login.
-        ejecutar("/auth/me", quitado, new MockFilterChain());
+        // Se rechaza con su código para que el navegador avise por qué se cierra la sesión.
+        MockFilterChain rechazada = new MockFilterChain();
+        MockHttpServletResponse respuesta = ejecutar("/auth/me", quitado, rechazada);
+        assertEquals(403, respuesta.getStatus());
+        assertTrue(respuesta.getContentAsString().contains("SESION_DISPOSITIVO_QUITADO"));
+        assertNull(rechazada.getRequest());
+        assertNull(org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication());
+
+        // En una ruta pública (volver a ingresar) el token se ignora y la petición sigue.
+        MockFilterChain publica = new MockFilterChain();
+        ejecutar("/auth/login", quitado, publica);
+        assertNotNull(publica.getRequest());
         assertNull(org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication());
 
         // La sesión de otro dispositivo del mismo usuario sigue valiendo.
@@ -238,6 +257,31 @@ class JwtAuthFilterVigenciaTest {
         assertEquals(403, response.getStatus());
         assertTrue(response.getContentAsString().contains("VIGENCIA_TOKEN_OBSOLETO"));
         assertNull(chain.getRequest());
+    }
+
+    @Test
+    void versionObsoletaIncluyeElMotivoDelCierre() throws Exception {
+        conSesion(sesion(FechaColegio.hoy().minusDays(1), null, 2, MotivoCierreSesion.PERMISOS));
+        String token = jwtService.generarToken(1, "ADM20240001", List.of("ADMIN"), false, null, 1);
+
+        MockHttpServletResponse response = ejecutar("/usuarios", token, new MockFilterChain());
+
+        assertEquals(403, response.getStatus());
+        assertTrue(response.getContentAsString().contains("\"motivo\":\"PERMISOS\""));
+    }
+
+    @Test
+    void rolNoDisponibleIndicaSiEstaSuspendido() throws Exception {
+        conSesion(sesion(FechaColegio.hoy().minusDays(1), null, 0));
+        when(concesionesService.rolActivoValido(1, 7)).thenReturn(false);
+        when(concesionesService.estadoRolNoDisponible(1, 7)).thenReturn("SUSPENDIDO");
+        String token = jwtService.generarToken(1, "DOC20240001", 7, List.of("DOCENTE"), false, null, 0, null);
+
+        MockHttpServletResponse response = ejecutar("/usuarios", token, new MockFilterChain());
+
+        assertEquals(403, response.getStatus());
+        assertTrue(response.getContentAsString().contains("VIGENCIA_ROL_NO_DISPONIBLE"));
+        assertTrue(response.getContentAsString().contains("\"motivo\":\"SUSPENDIDO\""));
     }
 
     @Test
@@ -290,6 +334,11 @@ class JwtAuthFilterVigenciaTest {
             @Override
             public Integer getVersionToken() {
                 return 0;
+            }
+
+            @Override
+            public String getMotivoCierreSesion() {
+                return null;
             }
 
             @Override

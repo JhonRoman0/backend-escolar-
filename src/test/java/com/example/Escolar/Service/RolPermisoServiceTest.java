@@ -1,6 +1,8 @@
 package com.example.Escolar.Service;
 
+import com.example.Escolar.Dto.GuardarPermisosRolRequest;
 import com.example.Escolar.Dto.PermisosRolResponse;
+import com.example.Escolar.Model.PermisoAccion;
 import com.example.Escolar.Dto.RolPermisoRequest;
 import com.example.Escolar.Dto.RolPermisoResponse;
 import com.example.Escolar.Model.Acceso;
@@ -370,5 +372,131 @@ class RolPermisoServiceTest {
         assertTrue(response.getModulos().isEmpty());
         verify(rolPermisoRepository, never()).findByRolIdRol(99);
         verify(concesionesService, never()).nombreRolActivo(1, 99);
+    }
+
+    // ───────────── Guardar todos los permisos del rol de una vez ─────────────
+
+    private Permiso permisoCon(Integer id, String codigo, String nombre) {
+        Permiso p = permiso();
+        p.setIdPermiso(id);
+        p.setCodigo(codigo);
+        p.setNombre(nombre);
+        return p;
+    }
+
+    private Accion accion(String codigo) {
+        Accion a = new Accion();
+        a.setCodigo(codigo);
+        a.setAcceso(mockAcceso(AccesoConstants.ACTIVO));
+        return a;
+    }
+
+    private RolPermiso asignacion(Integer id, Permiso permiso, String... acciones) {
+        RolPermiso rp = rolPermiso(id, AccesoConstants.ACTIVO);
+        rp.setPermiso(permiso);
+        List<RolPermisoAccion> concedidas = java.util.Arrays.stream(acciones).map(c -> {
+            RolPermisoAccion rpa = new RolPermisoAccion();
+            rpa.setAccion(accion(c));
+            return rpa;
+        }).toList();
+        when(rolPermisoAccionRepository.findByRolPermisoIdRolPermisoAndAccesoNot(org.mockito.ArgumentMatchers.eq(id), any(Acceso.class)))
+                .thenReturn(concedidas);
+        return rp;
+    }
+
+    private GuardarPermisosRolRequest guardar(Object... pares) {
+        GuardarPermisosRolRequest r = new GuardarPermisosRolRequest();
+        for (int i = 0; i < pares.length; i += 2) {
+            GuardarPermisosRolRequest.Item item = new GuardarPermisosRolRequest.Item();
+            item.setIdPermiso((Integer) pares[i]);
+            @SuppressWarnings("unchecked") List<String> acciones = (List<String>) pares[i + 1];
+            item.setAcciones(acciones);
+            r.getPermisos().add(item);
+        }
+        return r;
+    }
+
+    /** Rol 1 con Usuarios (CREAR) y Reportes (lectura); Roles existe pero no está dado. */
+    private void rolConDosPermisos() {
+        stubAccesoRepository();
+        when(rolRepository.findByIdRolAndAccesoNot(any(Integer.class), any(Acceso.class))).thenReturn(Optional.of(rol()));
+        Permiso usuarios = permisoCon(1, "USUARIOS", "Usuarios");
+        Permiso roles = permisoCon(2, "ROLES", "Roles");
+        Permiso reportes = permisoCon(3, "REPORTES", "Reportes");
+        List<RolPermiso> actuales = List.of(asignacion(9, usuarios, "CREAR"), asignacion(11, reportes));
+        when(rolPermisoRepository.findByRolIdRol(1)).thenReturn(actuales);
+        when(permisoRepository.findByIdPermisoAndAccesoNot(org.mockito.ArgumentMatchers.eq(2), any(Acceso.class))).thenReturn(Optional.of(roles));
+        when(rolPermisoRepository.findByRolIdRolAndPermisoIdPermiso(1, 2)).thenReturn(Optional.empty());
+        when(rolPermisoRepository.save(any(RolPermiso.class))).thenAnswer(inv -> inv.getArgument(0));
+        PermisoAccion crear = new PermisoAccion(null, usuarios, accion("CREAR"), null, mockAcceso(AccesoConstants.ACTIVO));
+        PermisoAccion eliminar = new PermisoAccion(null, usuarios, accion("ELIMINAR"), null, mockAcceso(AccesoConstants.ACTIVO));
+        when(permisoAccionRepository.findByPermisoIdPermisoAndAccesoNot(any(Integer.class), any(Acceso.class))).thenReturn(List.of(crear, eliminar));
+        when(accionRepository.findByCodigoAndAccesoNot(any(String.class), any(Acceso.class)))
+                .thenAnswer(inv -> Optional.of(accion(inv.getArgument(0))));
+    }
+
+    @Test
+    void guardarAplicaTodasLasDiferenciasYCierraSesionesUnaSolaVez() {
+        rolConDosPermisos();
+
+        // Usuarios gana ELIMINAR, Roles se da en lectura y Reportes se quita.
+        var r = service.guardarPermisosDelRol(1, guardar(1, List.of("CREAR", "ELIMINAR"), 2, List.of()));
+
+        assertEquals(3, r.cambios());
+        verify(concesionesService, org.mockito.Mockito.times(1)).invalidarPermisosDelRol(1);
+        verify(rolPermisoRepository).save(org.mockito.ArgumentMatchers.argThat(rp ->
+                rp.getIdRolPermiso() != null && rp.getIdRolPermiso() == 11
+                        && AccesoConstants.ELIMINADO.equals(rp.getAcceso().getIdAcceso())));
+        verify(rolPermisoRepository).save(org.mockito.ArgumentMatchers.argThat(rp ->
+                rp.getIdRolPermiso() == null && rp.getPermiso().getIdPermiso() == 2));
+    }
+
+    @Test
+    void guardarSinCambiosNoCierraNingunaSesion() {
+        rolConDosPermisos();
+
+        var r = service.guardarPermisosDelRol(1, guardar(1, List.of("CREAR"), 3, List.of()));
+
+        assertEquals(0, r.cambios());
+        verify(concesionesService, never()).invalidarPermisosDelRol(any());
+        verify(rolPermisoRepository, never()).save(any(RolPermiso.class));
+    }
+
+    @Test
+    void guardarRespetaLasReglasDeSeguridadYNoCierraSesionesSiFalla() {
+        rolConDosPermisos();
+        actorConUsuariosCrear();
+
+        // El actor solo tiene CREAR en Usuarios: dar ELIMINAR no se permite.
+        var e = assertThrows(com.example.Escolar.Exception.AccesoDenegadoException.class,
+                () -> service.guardarPermisosDelRol(1, guardar(1, List.of("CREAR", "ELIMINAR"), 3, List.of())));
+        assertEquals("Solo puedes dar o quitar acciones que tú tienes en Usuarios: ELIMINAR", e.getMessage());
+        verify(concesionesService, never()).invalidarPermisosDelRol(any());
+    }
+
+    @Test
+    void guardarNoTocaLosPropiosRoles() {
+        rolConDosPermisos();
+        actorConUsuariosCrear();
+        when(actorSeguridad.idsRolesActuales()).thenReturn(Set.of(1));
+
+        var e = assertThrows(com.example.Escolar.Exception.AccesoDenegadoException.class,
+                () -> service.guardarPermisosDelRol(1, guardar(1, List.of(), 3, List.of())));
+        assertEquals("No puedes modificar los permisos de tu propio rol", e.getMessage());
+    }
+
+    @Test
+    void guardarRechazaElRolAdminYPermisosRepetidos() {
+        rolConDosPermisos();
+        Rol admin = rol();
+        admin.setNombre("ADMIN");
+        when(rolRepository.findByIdRolAndAccesoNot(any(Integer.class), any(Acceso.class))).thenReturn(Optional.of(admin));
+        var e = assertThrows(IllegalArgumentException.class, () -> service.guardarPermisosDelRol(1, guardar()));
+        assertEquals("El rol ADMIN tiene acceso a todo: sus permisos no se configuran", e.getMessage());
+
+        when(rolRepository.findByIdRolAndAccesoNot(any(Integer.class), any(Acceso.class))).thenReturn(Optional.of(rol()));
+        var repetido = assertThrows(IllegalArgumentException.class,
+                () -> service.guardarPermisosDelRol(1, guardar(1, List.of(), 1, List.of("CREAR"))));
+        assertEquals("Un permiso aparece más de una vez", repetido.getMessage());
     }
 }

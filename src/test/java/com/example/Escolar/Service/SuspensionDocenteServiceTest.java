@@ -115,6 +115,9 @@ class SuspensionDocenteServiceTest {
         assertEquals(AccesoConstants.ACTIVO, sustituto.getAcceso().getIdAcceso());
         assertEquals(EstadoSuspension.VIGENTE.name(), respuesta.getEstado());
         verify(bloqueoCalificaciones).docente(10);
+        // No sube version_token: el suspendido ve el aviso de rol no disponible en vivo.
+        verify(concesionesService).refrescarVinculoDespuesDeCommit(any());
+        verify(concesionesService, never()).invalidarVinculoDespuesDeCommit(any(), any());
     }
 
     @Test

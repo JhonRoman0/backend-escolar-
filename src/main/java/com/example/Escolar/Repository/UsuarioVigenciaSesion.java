@@ -12,5 +12,7 @@ public interface UsuarioVigenciaSesion {
 
     Integer getVersionToken();
 
+    String getMotivoCierreSesion();
+
     Long getAccesoId();
 }

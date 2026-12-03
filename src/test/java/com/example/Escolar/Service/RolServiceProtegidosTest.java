@@ -105,6 +105,17 @@ class RolServiceProtegidosTest {
     }
 
     @Test
+    void renombrarUnRolRefrescaASusUsuariosSinCerrarSesiones() {
+        rol(7, "Secretaria");
+        when(rolRepository.findByAccesoNot(any())).thenReturn(List.of());
+
+        service.update(7, pedido("Secretaría", null));
+
+        org.mockito.Mockito.verify(concesionesService).refrescarUsuariosDelRol(7);
+        org.mockito.Mockito.verify(concesionesService, org.mockito.Mockito.never()).invalidarPermisosDelRol(7);
+    }
+
+    @Test
     void elNombreDelRolNoSeRepite() {
         Rol secretaria = rol(7, "Secretaria");
         Rol auxiliar = rol(8, "Auxiliar");

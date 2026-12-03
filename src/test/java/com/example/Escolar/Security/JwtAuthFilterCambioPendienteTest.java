@@ -84,6 +84,11 @@ class JwtAuthFilterCambioPendienteTest {
             }
 
             @Override
+            public String getMotivoCierreSesion() {
+                return null;
+            }
+
+            @Override
             public Long getAccesoId() {
                 return AccesoConstants.ACTIVO;
             }

@@ -24,6 +24,7 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
@@ -75,6 +76,19 @@ public class ConcesionesService {
         return rolActivo(idUsuario, idRolActivo) != null;
     }
 
+    /** Por qué el rol activo ya no vale: SUSPENDIDO, INACTIVO, o null si ya no lo tiene. */
+    public String estadoRolNoDisponible(Integer idUsuario, Integer idRol) {
+        if (idUsuario == null || idRol == null) {
+            return null;
+        }
+        return rolAsignadoResolver.resolver(idUsuario).stream()
+                .filter(rol -> Objects.equals(rol.idRol(), idRol))
+                .map(rol -> rol.estado() == EstadoRol.ACTIVO ? null : rol.estado().name())
+                .filter(Objects::nonNull)
+                .findFirst()
+                .orElse(null);
+    }
+
     public boolean esAdminActivo(Integer idUsuario, Integer idRolActivo) {
         RolActivo rol = rolActivo(idUsuario, idRolActivo);
         return rol != null && rol.admin();
@@ -104,20 +118,25 @@ public class ConcesionesService {
     }
 
     public void invalidarCambioRoles(Integer idUsuario) {
-        invalidarVinculoDespuesDeCommit(Set.of(idUsuario));
+        invalidarVinculoDespuesDeCommit(Set.of(idUsuario), MotivoCierreSesion.ROLES);
     }
 
-    /** Acumula los usuarios afectados por la misma transaccion. */
+    /** Acumula los usuarios afectados por la misma transaccion, por motivo. */
     private final class InvalidacionPendiente implements TransactionSynchronization {
-        private final Set<Integer> ids = new LinkedHashSet<>();
+        private final Map<String, Set<Integer>> idsPorMotivo = new LinkedHashMap<>();
 
         @Override
         public void afterCommit() {
-            invalidarVinculo(ids);
+            idsPorMotivo.forEach((motivo, ids) -> invalidarVinculo(ids, motivo));
         }
     }
 
-    public void invalidarVinculoDespuesDeCommit(Collection<Integer> idsUsuarios) {
+    /**
+     * Cierra las sesiones de los usuarios (sube version_token) al confirmar la
+     * transacción. Solo para cambios de permisos o de roles: lo demás se refresca
+     * en vivo con {@link #refrescarVinculoDespuesDeCommit}.
+     */
+    public void invalidarVinculoDespuesDeCommit(Collection<Integer> idsUsuarios, String motivo) {
         if (idsUsuarios == null || idsUsuarios.isEmpty()) {
             return;
         }
@@ -127,18 +146,25 @@ public class ConcesionesService {
             return;
         }
         if (!TransactionSynchronizationManager.isSynchronizationActive()) {
-            invalidarVinculo(ids);
+            invalidarVinculo(ids, motivo);
             return;
         }
         for (TransactionSynchronization sync : TransactionSynchronizationManager.getSynchronizations()) {
             if (sync instanceof InvalidacionPendiente pendiente) {
-                pendiente.ids.addAll(ids);
+                pendiente.idsPorMotivo.computeIfAbsent(motivo, m -> new LinkedHashSet<>()).addAll(ids);
                 return;
             }
         }
         InvalidacionPendiente pendiente = new InvalidacionPendiente();
-        pendiente.ids.addAll(ids);
+        pendiente.idsPorMotivo.computeIfAbsent(motivo, m -> new LinkedHashSet<>()).addAll(ids);
         TransactionSynchronizationManager.registerSynchronization(pendiente);
+    }
+
+    /** Refresca en vivo, sin cerrar sesión, a los usuarios del rol (p. ej. se renombró). */
+    public void refrescarUsuariosDelRol(Integer idRol) {
+        if (idRol != null) {
+            refrescarVinculoDespuesDeCommit(idsUsuariosConRol(idRol));
+        }
     }
 
     /**
@@ -171,9 +197,13 @@ public class ConcesionesService {
         });
     }
 
-    private void invalidarVinculo(Set<Integer> ids) {
-        subirVersionEnLote(ids);
-        ids.forEach(recientes::remove);
+    // Además del cierre, se avisa en vivo: su pantalla consulta al momento y muestra el motivo.
+    private void invalidarVinculo(Set<Integer> ids, String motivo) {
+        subirVersionEnLote(ids, motivo);
+        ids.forEach(id -> {
+            recientes.remove(id);
+            eventosService.avisarCuenta(id);
+        });
     }
 
     public void invalidarPermisosDelRol(Integer idRol) {
@@ -182,7 +212,7 @@ public class ConcesionesService {
 
     public void invalidarPermisosDeAccion(Integer idAccion) {
         invalidarVinculoDespuesDeCommit(usuarioRolRepository.idsUsuariosConAccion(
-                idAccion, AccesoConstants.ACTIVO, AccesoConstants.ELIMINADO));
+                idAccion, AccesoConstants.ACTIVO, AccesoConstants.ELIMINADO), MotivoCierreSesion.PERMISOS);
     }
 
     public void invalidarPermisosDelPermiso(Integer idPermiso) {
@@ -205,7 +235,7 @@ public class ConcesionesService {
                 }
             }
         }
-        invalidarVinculoDespuesDeCommit(ids);
+        invalidarVinculoDespuesDeCommit(ids, MotivoCierreSesion.PERMISOS);
     }
 
     private Set<Integer> idsUsuariosConRol(Integer idRol) {
@@ -234,9 +264,9 @@ public class ConcesionesService {
                 && !AccesoConstants.ELIMINADO.equals(usuario.getAcceso().getIdAcceso());
     }
 
-    private void subirVersionEnLote(Set<Integer> ids) {
+    private void subirVersionEnLote(Set<Integer> ids, String motivo) {
         if (!ids.isEmpty()) {
-            usuarioRepository.incrementarVersionToken(ids, AccesoConstants.ELIMINADO);
+            usuarioRepository.incrementarVersionToken(ids, AccesoConstants.ELIMINADO, motivo);
         }
     }
 

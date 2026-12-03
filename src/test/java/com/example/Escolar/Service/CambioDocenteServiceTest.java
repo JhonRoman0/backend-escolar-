@@ -1035,7 +1035,7 @@ class CambioDocenteServiceTest {
         service.create(new CambioDocenteRequest(hoy, hoy.plusDays(5), 1, "Licencia", List.of(100), 11));
 
         verify(concesionesService).refrescarVinculoDespuesDeCommit(java.util.Set.of(20, 21));
-        verify(concesionesService, never()).invalidarVinculoDespuesDeCommit(any());
+        verify(concesionesService, never()).invalidarVinculoDespuesDeCommit(any(), any());
     }
 
     // ───────────── Sin tipo: la fecha fin decide; fechas dentro del año escolar ─────────────

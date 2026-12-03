@@ -205,7 +205,8 @@ public class AsignacionService {
 
     private void invalidarDocente(Docente docente) {
         if (docente != null && docente.getUsuario() != null && docente.getUsuario().getIdUsuario() != null) {
-            concesionesService.invalidarVinculoDespuesDeCommit(Set.of(docente.getUsuario().getIdUsuario()));
+            // Sus cursos cambian, no sus permisos: se refresca en vivo sin cerrar su sesión.
+            concesionesService.refrescarVinculoDespuesDeCommit(Set.of(docente.getUsuario().getIdUsuario()));
         }
     }
 

@@ -1,5 +1,7 @@
 package com.example.Escolar.Controller;
 
+import com.example.Escolar.Dto.GuardarPermisosRolRequest;
+import com.example.Escolar.Dto.GuardarPermisosRolResponse;
 import com.example.Escolar.Dto.PermisosRolResponse;
 import com.example.Escolar.Dto.RolPermisoRequest;
 import com.example.Escolar.Dto.RolPermisoResponse;
@@ -44,6 +46,13 @@ public class RolPermisoController {
     public ResponseEntity<Void> delete(@PathVariable Integer id) {
         rolPermisoService.delete(id);
         return ResponseEntity.noContent().build();
+    }
+
+    /** Guarda de una vez todos los permisos del rol (pantalla Accesos). */
+    @PutMapping("/rol/{idRol}")
+    public GuardarPermisosRolResponse guardarPermisosDelRol(@PathVariable Integer idRol,
+                                                            @Valid @RequestBody GuardarPermisosRolRequest request) {
+        return rolPermisoService.guardarPermisosDelRol(idRol, request);
     }
 
     @GetMapping("/rol/{idRol}")

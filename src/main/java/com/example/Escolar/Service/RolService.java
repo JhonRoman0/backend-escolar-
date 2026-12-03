@@ -68,7 +68,9 @@ public class RolService {
             rol.setAcceso(nuevoAcceso);
         }
         RolResponse response = toResponse(rolRepository.save(rol));
-        concesionesService.invalidarPermisosDelRol(id);
+        // Nombre o color: no cambia lo que pueden hacer, se refresca sin cerrar sesiones
+        // (un rol con usuarios no se puede inactivar).
+        concesionesService.refrescarUsuariosDelRol(id);
         return response;
     }
 

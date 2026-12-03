@@ -56,7 +56,13 @@ public class RolPermisoService {
         Permiso permiso = findPermiso(request.getIdPermiso());
         List<String> acciones = request.getAcciones() == null ? List.of() : request.getAcciones();
         validarCambio(rol, permiso, List.of(), acciones);
-        Acceso acceso = accesoParaAsignacion(request.getAccesoId());
+        RolPermiso rolPermiso = conceder(rol, permiso, acciones, accesoParaAsignacion(request.getAccesoId()));
+        concesionesService.invalidarPermisosDelRol(rol.getIdRol());
+        return toResponse(rolPermiso);
+    }
+
+    /** Da el permiso al rol: reactiva la asignación eliminada si existe, si no la crea. */
+    private RolPermiso conceder(Rol rol, Permiso permiso, List<String> acciones, Acceso acceso) {
         Optional<RolPermiso> existente = rolPermisoRepository.findByRolIdRolAndPermisoIdPermiso(rol.getIdRol(), permiso.getIdPermiso());
         if (existente.isPresent()) {
             RolPermiso rolPermiso = existente.get();
@@ -66,8 +72,7 @@ public class RolPermisoService {
             rolPermiso.setAcceso(acceso);
             rolPermiso = rolPermisoRepository.save(rolPermiso);
             reemplazarAccionesConcedidas(rolPermiso, acciones);
-            concesionesService.invalidarPermisosDelRol(rol.getIdRol());
-            return toResponse(rolPermiso);
+            return rolPermiso;
         }
         RolPermiso rolPermiso = new RolPermiso();
         rolPermiso.setRol(rol);
@@ -76,8 +81,67 @@ public class RolPermisoService {
         rolPermiso.setAcceso(acceso);
         rolPermiso = rolPermisoRepository.save(rolPermiso);
         asignarAccionesConcedidas(rolPermiso, acciones);
-        concesionesService.invalidarPermisosDelRol(rol.getIdRol());
-        return toResponse(rolPermiso);
+        return rolPermiso;
+    }
+
+    /**
+     * Guarda de una vez todos los permisos del rol (pantalla Accesos): compara con lo
+     * actual y aplica solo las diferencias, cada una con las mismas reglas de siempre.
+     * Si una falla no se guarda nada. Las sesiones del rol se cierran una sola vez y
+     * solo si algo cambió.
+     */
+    @Transactional
+    public GuardarPermisosRolResponse guardarPermisosDelRol(Integer idRol, GuardarPermisosRolRequest request) {
+        Rol rol = findRol(idRol);
+        if (RolConstants.esAdmin(rol.getNombre())) {
+            throw new IllegalArgumentException("El rol ADMIN tiene acceso a todo: sus permisos no se configuran");
+        }
+        Map<Integer, List<String>> deseado = new LinkedHashMap<>();
+        for (GuardarPermisosRolRequest.Item item : request.getPermisos()) {
+            if (item == null || item.getIdPermiso() == null) {
+                throw new IllegalArgumentException("El permiso es obligatorio");
+            }
+            List<String> acciones = item.getAcciones() == null ? List.of()
+                    : item.getAcciones().stream().distinct().sorted().toList();
+            if (deseado.put(item.getIdPermiso(), acciones) != null) {
+                throw new IllegalArgumentException("Un permiso aparece más de una vez");
+            }
+        }
+
+        // Solo cuentan las asignaciones vigentes de permisos y módulos que siguen en el catálogo.
+        Map<Integer, RolPermiso> actuales = new LinkedHashMap<>();
+        rolPermisoRepository.findByRolIdRol(idRol).stream()
+                .filter(rp -> !rp.getAcceso().getIdAcceso().equals(AccesoConstants.ELIMINADO))
+                .filter(rp -> !rp.getPermiso().getAcceso().getIdAcceso().equals(AccesoConstants.ELIMINADO))
+                .filter(rp -> !rp.getPermiso().getModulo().getAcceso().getIdAcceso().equals(AccesoConstants.ELIMINADO))
+                .forEach(rp -> actuales.put(rp.getPermiso().getIdPermiso(), rp));
+
+        Set<Integer> ids = new LinkedHashSet<>(actuales.keySet());
+        ids.addAll(deseado.keySet());
+        int cambios = 0;
+        for (Integer idPermiso : ids) {
+            RolPermiso actual = actuales.get(idPermiso);
+            List<String> despues = deseado.get(idPermiso);
+            List<String> antes = actual == null ? null : accionesConcedidasDeRolPermiso(actual.getIdRolPermiso());
+            if (antes != null && despues != null && new HashSet<>(antes).equals(new HashSet<>(despues))) {
+                continue;
+            }
+            Permiso permiso = actual != null ? actual.getPermiso() : findPermiso(idPermiso);
+            validarCambio(rol, permiso, antes == null ? List.of() : antes, despues == null ? List.of() : despues);
+            if (actual == null) {
+                conceder(rol, permiso, despues, accesoRepository.findById(AccesoConstants.ACTIVO).orElseThrow());
+            } else if (despues == null) {
+                actual.setAcceso(accesoRepository.findById(AccesoConstants.ELIMINADO).orElseThrow());
+                rolPermisoRepository.save(actual);
+            } else {
+                reemplazarAccionesConcedidas(actual, despues);
+            }
+            cambios++;
+        }
+        if (cambios > 0) {
+            concesionesService.invalidarPermisosDelRol(idRol);
+        }
+        return new GuardarPermisosRolResponse(cambios);
     }
 
     /** Editar una asignación solo cambia sus acciones (o su estado activo/inactivo). */

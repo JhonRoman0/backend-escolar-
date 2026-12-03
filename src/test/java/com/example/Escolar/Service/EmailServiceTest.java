@@ -94,6 +94,18 @@ class EmailServiceTest {
         assertTrue(html.contains("Hola <strong>JHONATAN GUEVARA</strong>, " + mensaje), tipo.name());
         assertTrue(html.contains("Código institucional"), tipo.name());
         assertTrue(html.contains("Contraseña temporal"), tipo.name());
+        assertTrue(html.contains("href=\"https://ddgedb9567rii.cloudfront.net/login\""), tipo.name());
+        assertTrue(html.contains("Ingresar al sistema"), tipo.name());
+    }
+
+    @Test
+    void correoDeRecuperacionNoLlevaElLinkDeLaPlataforma() throws Exception {
+        MimeMessage correo = mensaje();
+        when(mailSender.createMimeMessage()).thenReturn(correo);
+
+        emailService.enviarCodigoRecuperacion("alguien@gmail.com", "123456");
+
+        assertFalse(extraerHtml(correo.getContent()).contains("cloudfront.net"));
     }
 
     private String extraerHtml(Object contenido) throws Exception {

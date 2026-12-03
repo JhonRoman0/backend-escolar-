@@ -126,7 +126,8 @@ public class AuthService {
 
         int versionEsperada = versionToken == null ? 0 : versionToken;
         int actualizados = usuarioRepository.incrementarVersionTokenSiCoincide(
-                idUsuario, versionEsperada, AccesoConstants.ELIMINADO);
+                idUsuario, versionEsperada, AccesoConstants.ELIMINADO,
+                com.example.Escolar.Security.MotivoCierreSesion.CAMBIO_ROL);
         if (actualizados != 1) {
             throw new VigenciaNoValidaException(VigenciaNoValidaException.CODIGO_TOKEN_OBSOLETO,
                     "Su sesión quedó obsoleta. Vuelva a iniciar sesión.");

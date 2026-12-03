@@ -70,6 +70,9 @@ public class Usuario {
     LocalDate fechaFinVigencia;
     @Column(name = "version_token", nullable = false, columnDefinition = "int default 0")
     Integer versionToken = 0;
+    // Motivo del último cierre de sesiones (ver MotivoCierreSesion); se muestra al usuario.
+    @Column(name = "motivo_cierre_sesion", length = 20)
+    String motivoCierreSesion;
 
     // Doble factor: el desafío identifica el inicio de sesión a medias; el código
     // va al correo. Ambos se guardan como hash.

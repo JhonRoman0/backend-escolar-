@@ -51,15 +51,15 @@ class EscolarApplicationTests {
         Integer ajeno = usuario("TEST-RBAC2", activo);
 
         transacciones.executeWithoutResult(tx -> {
-            concesiones.invalidarVinculoDespuesDeCommit(Set.of(afectado));
+            concesiones.invalidarVinculoDespuesDeCommit(Set.of(afectado), com.example.Escolar.Security.MotivoCierreSesion.PERMISOS);
             assertEquals(0, version(afectado));
             tx.setRollbackOnly();
         });
         assertEquals(0, version(afectado));
 
         transacciones.executeWithoutResult(tx -> {
-            concesiones.invalidarVinculoDespuesDeCommit(Set.of(afectado));
-            concesiones.invalidarVinculoDespuesDeCommit(Set.of(afectado));
+            concesiones.invalidarVinculoDespuesDeCommit(Set.of(afectado), com.example.Escolar.Security.MotivoCierreSesion.PERMISOS);
+            concesiones.invalidarVinculoDespuesDeCommit(Set.of(afectado), com.example.Escolar.Security.MotivoCierreSesion.PERMISOS);
             assertEquals(0, version(afectado));
         });
         assertEquals(1, version(afectado));

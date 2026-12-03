@@ -216,12 +216,15 @@ public class UsuarioService {
         if (cambiaRoles) {
             int versionToken = usuario.getVersionToken() == null ? 0 : usuario.getVersionToken();
             usuario.setVersionToken(versionToken + 1);
+            usuario.setMotivoCierreSesion(com.example.Escolar.Security.MotivoCierreSesion.ROLES);
         }
         if (cambiaVigencia || cambiaAcceso || cambiaRoles) {
             validarNoQuedarSinAdminVigente(usuario);
         }
+        // Vigencia o estado: el filtro los revisa en cada petición y muestra su propio aviso
+        // (vigencia vencida, cuenta inactiva); basta con avisarle en vivo.
         if ((cambiaVigencia || cambiaAcceso) && !cambiaRoles) {
-            concesionesService.invalidarCambioRoles(id);
+            concesionesService.refrescarVinculoDespuesDeCommit(Set.of(id));
         }
 
         if (request.getRolIds() != null) {

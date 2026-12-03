@@ -799,7 +799,7 @@ class AuthServiceTest {
                 .thenReturn(Optional.of(original), Optional.of(actualizado));
         when(rolAsignadoResolver.resolver(1)).thenReturn(List.of(
                 rolActivo(), rolAsignado(3, "ADMIN", EstadoRol.INACTIVO)));
-        when(usuarioRepository.incrementarVersionTokenSiCoincide(1, 1, AccesoConstants.ELIMINADO)).thenReturn(1);
+        when(usuarioRepository.incrementarVersionTokenSiCoincide(1, 1, AccesoConstants.ELIMINADO, "CAMBIO_ROL")).thenReturn(1);
         when(usuarioRepository.tieneDispositivo(1, 40)).thenReturn(true);
         stubToken("jwt-rol-2", actualizado, 2, List.of("Docente"), 2, 40);
         stubPermisos(2);
@@ -810,7 +810,7 @@ class AuthServiceTest {
         assertEquals(2, response.getPermisos().getIdRol());
         assertEquals("Docente", response.getPermisos().getNombreRol());
         assertTrue(!response.isEsAdmin());
-        verify(usuarioRepository).incrementarVersionTokenSiCoincide(1, 1, AccesoConstants.ELIMINADO);
+        verify(usuarioRepository).incrementarVersionTokenSiCoincide(1, 1, AccesoConstants.ELIMINADO, "CAMBIO_ROL");
         verificarToken(actualizado, 2, List.of("Docente"), 2, 40);
     }
 
@@ -823,7 +823,7 @@ class AuthServiceTest {
         when(usuarioRepository.findByIdUsuarioAndAccesoNot(eq(1), any(Acceso.class)))
                 .thenReturn(Optional.of(original), Optional.of(actualizado));
         when(rolAsignadoResolver.resolver(1)).thenReturn(List.of(rolActivo()));
-        when(usuarioRepository.incrementarVersionTokenSiCoincide(1, 0, AccesoConstants.ELIMINADO)).thenReturn(1);
+        when(usuarioRepository.incrementarVersionTokenSiCoincide(1, 0, AccesoConstants.ELIMINADO, "CAMBIO_ROL")).thenReturn(1);
         when(usuarioRepository.tieneDispositivo(1, 40)).thenReturn(true);
         stubToken("jwt-version-nula", actualizado, 2, List.of("Docente"), 1, 40);
         stubPermisos(2);
@@ -831,7 +831,7 @@ class AuthServiceTest {
         LoginResponse response = authService.cambiarRol(1, 2, 1, 40, null);
 
         assertEquals("jwt-version-nula", response.getToken());
-        verify(usuarioRepository).incrementarVersionTokenSiCoincide(1, 0, AccesoConstants.ELIMINADO);
+        verify(usuarioRepository).incrementarVersionTokenSiCoincide(1, 0, AccesoConstants.ELIMINADO, "CAMBIO_ROL");
     }
 
     @Test
@@ -856,7 +856,7 @@ class AuthServiceTest {
 
         assertEquals("El rol solicitado no está disponible para esta cuenta.", ex.getMessage());
         verify(usuarioRepository, never()).incrementarVersionTokenSiCoincide(
-                eq(1), eq(1), eq(AccesoConstants.ELIMINADO));
+                eq(1), eq(1), eq(AccesoConstants.ELIMINADO), any());
         verifyNoInteractions(jwtService);
     }
 
@@ -866,7 +866,7 @@ class AuthServiceTest {
         when(usuarioRepository.findByIdUsuarioAndAccesoNot(eq(1), any(Acceso.class)))
                 .thenReturn(Optional.of(usuario(0)));
         when(rolAsignadoResolver.resolver(1)).thenReturn(List.of(rolActivo()));
-        when(usuarioRepository.incrementarVersionTokenSiCoincide(1, 0, AccesoConstants.ELIMINADO)).thenReturn(0);
+        when(usuarioRepository.incrementarVersionTokenSiCoincide(1, 0, AccesoConstants.ELIMINADO, "CAMBIO_ROL")).thenReturn(0);
 
         VigenciaNoValidaException ex = assertThrows(VigenciaNoValidaException.class,
                 () -> authService.cambiarRol(1, 2, 1, 40, 0));
@@ -886,7 +886,7 @@ class AuthServiceTest {
         when(usuarioRepository.findByIdUsuarioAndAccesoNot(eq(1), any(Acceso.class)))
                 .thenReturn(Optional.of(original), Optional.of(actualizado));
         when(rolAsignadoResolver.resolver(1)).thenReturn(List.of(rolActivo()));
-        when(usuarioRepository.incrementarVersionTokenSiCoincide(1, 1, AccesoConstants.ELIMINADO)).thenReturn(1);
+        when(usuarioRepository.incrementarVersionTokenSiCoincide(1, 1, AccesoConstants.ELIMINADO, "CAMBIO_ROL")).thenReturn(1);
         when(usuarioRepository.tieneDispositivo(1, 40)).thenReturn(true);
         RuntimeException fallo = new RuntimeException("fallo al emitir");
         doThrow(fallo).when(jwtService)
@@ -897,7 +897,7 @@ class AuthServiceTest {
                 () -> authService.cambiarRol(1, 2, 1, 40, 1));
 
         assertSame(fallo, ex);
-        verify(usuarioRepository).incrementarVersionTokenSiCoincide(1, 1, AccesoConstants.ELIMINADO);
+        verify(usuarioRepository).incrementarVersionTokenSiCoincide(1, 1, AccesoConstants.ELIMINADO, "CAMBIO_ROL");
         verify(usuarioRepository).save(any());
     }
 
@@ -911,7 +911,7 @@ class AuthServiceTest {
         when(usuarioRepository.findByIdUsuarioAndAccesoNot(eq(1), any(Acceso.class)))
                 .thenReturn(Optional.of(original), Optional.of(actualizado));
         when(rolAsignadoResolver.resolver(1)).thenReturn(List.of(rolActivo()));
-        when(usuarioRepository.incrementarVersionTokenSiCoincide(1, 1, AccesoConstants.ELIMINADO)).thenReturn(1);
+        when(usuarioRepository.incrementarVersionTokenSiCoincide(1, 1, AccesoConstants.ELIMINADO, "CAMBIO_ROL")).thenReturn(1);
         when(usuarioRepository.tieneDispositivo(1, 40)).thenReturn(false);
 
         assertThrows(AccesoDenegadoException.class,
@@ -931,7 +931,7 @@ class AuthServiceTest {
                 .thenReturn(Optional.of(original), Optional.of(actualizado));
         when(rolAsignadoResolver.resolver(1)).thenReturn(List.of(
                 rolActivo(), rolAsignado(3, "ADMIN", EstadoRol.ACTIVO)));
-        when(usuarioRepository.incrementarVersionTokenSiCoincide(1, 1, AccesoConstants.ELIMINADO)).thenReturn(1);
+        when(usuarioRepository.incrementarVersionTokenSiCoincide(1, 1, AccesoConstants.ELIMINADO, "CAMBIO_ROL")).thenReturn(1);
         when(usuarioRepository.tieneDispositivo(1, 40)).thenReturn(true);
         stubToken("jwt-admin", actualizado, 3, List.of("ADMIN"), 2, 40);
         stubPermisos(3);

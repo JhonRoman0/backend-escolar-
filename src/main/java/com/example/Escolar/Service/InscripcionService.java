@@ -731,7 +731,8 @@ public class InscripcionService {
 
     private void invalidarVinculo(Apoderado apoderado) {
         if (apoderado != null && apoderado.getUsuario() != null && apoderado.getUsuario().getIdUsuario() != null) {
-            concesionesService.invalidarVinculoDespuesDeCommit(Set.of(apoderado.getUsuario().getIdUsuario()));
+            // Cambian sus hijos, no sus permisos: se refresca en vivo sin cerrar su sesión.
+            concesionesService.refrescarVinculoDespuesDeCommit(Set.of(apoderado.getUsuario().getIdUsuario()));
         }
     }
 

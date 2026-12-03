@@ -316,7 +316,9 @@ public class SuspensionDocenteService {
         if (suspension.getSustituto() != null && suspension.getSustituto().getUsuario() != null) {
             ids.add(suspension.getSustituto().getUsuario().getIdUsuario());
         }
-        concesionesService.invalidarVinculoDespuesDeCommit(ids);
+        // Sin cerrar sesión: el sustituto ve sus clases nuevas en vivo; al suspendido su rol
+        // Docente deja de valer y su pantalla muestra el aviso (rol no disponible).
+        concesionesService.refrescarVinculoDespuesDeCommit(ids);
     }
 
     private void validarDocenteSuspendible(Docente docente) {

@@ -817,7 +817,7 @@ class UsuarioServiceTest {
     }
 
     @Test
-    void renovarVigenciaElevaVersionToken() {
+    void renovarVigenciaRefrescaSinCerrarSesion() {
         stubAccesoRepository();
         stubValidacionesUnicas();
         LocalDate inicioVencido = FechaColegio.hoy().minusDays(10);
@@ -835,7 +835,8 @@ class UsuarioServiceTest {
 
         service.update(1, request);
 
-        verify(concesionesService).invalidarCambioRoles(1);
+        verify(concesionesService).refrescarVinculoDespuesDeCommit(java.util.Set.of(1));
+        verify(concesionesService, org.mockito.Mockito.never()).invalidarCambioRoles(1);
         assertEquals(inicioVencido, activo.getFechaInicioVigencia());
         assertEquals(FechaColegio.hoy().plusDays(30), activo.getFechaFinVigencia());
     }
@@ -931,7 +932,8 @@ class UsuarioServiceTest {
         service.update(1, request);
 
         assertEquals(inicioNuevo, activo.getFechaInicioVigencia());
-        verify(concesionesService).invalidarCambioRoles(1);
+        verify(concesionesService).refrescarVinculoDespuesDeCommit(java.util.Set.of(1));
+        verify(concesionesService, org.mockito.Mockito.never()).invalidarCambioRoles(1);
     }
 
     @Test

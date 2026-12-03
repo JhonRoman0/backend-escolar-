@@ -17,6 +17,8 @@ import org.springframework.web.util.HtmlUtils;
 public class EmailService {
 
     private static final String NOMBRE_SISTEMA = "Sistema Escolar";
+    // Pantalla de login de producción: va en el correo de credenciales.
+    private static final String URL_PLATAFORMA = "https://ddgedb9567rii.cloudfront.net/login";
 
     private final JavaMailSender mailSender;
 
@@ -205,12 +207,21 @@ public class EmailService {
                     %s
                   </span>
                 </div>
+                <div style="text-align: center; margin: 0 0 30px;">
+                  <a href="%s" style="display: inline-block; background: #2563eb; color: #ffffff; font-size: 15px; font-weight: bold; text-decoration: none; padding: 12px 28px; border-radius: 8px;">
+                    Ingresar al sistema
+                  </a>
+                  <p style="color: #64748b; font-size: 12px; margin: 12px 0 0;">
+                    Si el botón no funciona, copie este enlace en su navegador:<br>
+                    <a href="%s" style="color: #2563eb; word-break: break-all;">%s</a>
+                  </p>
+                </div>
                 <p style="color: #777; font-size: 13px; text-align: center;">
                   Por seguridad, deberá cambiar esta contraseña temporal al iniciar sesión por primera vez.<br>
                   Si usted no solicitó esta cuenta, ignore este mensaje.
                 </p>
                 """.formatted(titulo, saludo, HtmlUtils.htmlEscape(codigo, "UTF-8"),
-                HtmlUtils.htmlEscape(contraseñaInicial, "UTF-8"));
+                HtmlUtils.htmlEscape(contraseñaInicial, "UTF-8"), URL_PLATAFORMA, URL_PLATAFORMA, URL_PLATAFORMA);
         return envolverHtml(contenido);
     }
 }
